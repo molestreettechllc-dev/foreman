@@ -12,6 +12,7 @@ const { parseBacklogEpics, epicQueue, formatEpicLine } = require('./lib/queue');
 const { mergeInfo, mergeEpic, fetchRemote } = require('./lib/merge');
 const credentials = require('./lib/credentials');
 const hosts = require('./lib/hosts');
+const tokens = require('./lib/tokens');
 
 const os = require('os');
 const { execFile } = require('child_process');
@@ -506,7 +507,17 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (route === 'POST /api/logout') { sessions.delete(sha(cookieOf(req, 'fm_session'))); persistSessions(); res.setHeader('Set-Cookie', 'fm_session=; Max-Age=0; Path=/'); return json(res, 200, { ok: true }); }
-    if (url.pathname.startsWith('/api/') && !isAuthed(req)) return json(res, 401, { error: 'login required' });
+    // A script or agent sends a token and gets exactly that token's scope, with or without a login set.
+    const bearer = ((req.headers.authorization || '').match(/^Bearer\s+(\S+)$/i) || [])[1];
+    if (url.pathname.startsWith('/api/')) {
+      if (bearer) {
+        const tk = tokens.find(bearer);
+        if (!tk) return json(res, 401, { error: 'unknown or revoked token' });
+        const need = tokens.needs(req.method, url.pathname);
+        if (!tokens.allows(tk.scope, need)) return json(res, 403, { error: `This needs a token with ${need} scope; "${tk.name}" has ${tk.scope}.` });
+        if (req.method !== 'GET') audit({ action: 'api', token: tk.name, route, project: url.searchParams.get('project') || undefined });
+      } else if (!isAuthed(req)) return json(res, 401, { error: 'login required' });
+    }
 
     let m;
     // ---- projects (no project context needed)
@@ -518,6 +529,24 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req);
       if (!b.path) return json(res, 400, { error: 'path required' });
       return json(res, 200, addProject(b.path));
+    }
+    if (route === 'POST /api/projects/import') {
+      const ib = await body(req);
+      if (!ib.path) return json(res, 400, { error: 'path required' });
+      const dir = path.resolve(String(ib.path).replace(/^~(?=\/|$)/, HOME));
+      try {
+        if (ib.create) {
+          // A brand new project: make the folder and its git repository. Nothing runs until it gets an epic.
+          if (fs.existsSync(dir) && fs.readdirSync(dir).length) return json(res, 409, { error: 'That folder is not empty. Import it without create.' });
+          fs.mkdirSync(dir, { recursive: true });
+          require('child_process').execFileSync('git', ['-C', dir, 'init', '-q', '-b', 'main'], { stdio: 'ignore' });
+          fs.mkdirSync(path.join(dir, 'docs', 'plan'), { recursive: true });
+          const entry = addProject(dir, { allowNoPlan: true }); watchProject(entry);
+          return json(res, 200, { ...entry, imported: 'created' });
+        }
+        if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return json(res, 400, { error: 'Not a folder: ' + dir });
+        return json(res, 200, importRepo(dir));
+      } catch (e) { return json(res, 400, { error: e.message }); }
     }
     if (route === 'POST /api/projects/pick') {
       const pb = await body(req);
@@ -588,7 +617,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- everything else is scoped to one project
-    const P = project(url.searchParams.get('project'));
+    // Never fall back to another project when one was named: a typo must not change the wrong repository.
+    const wanted = url.searchParams.get('project');
+    if (wanted && url.pathname.startsWith('/api/') && url.pathname !== '/api/events' && !allEntries().some(x => x.id === wanted)) return json(res, 404, { error: `no such project: ${wanted}` });
+    const P = project(wanted);
     if (route === 'GET /api/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
       res.write('retry: 2000\n\n');

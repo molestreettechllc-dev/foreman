@@ -4,14 +4,15 @@
   "private": true,
   "description": "Local control panel for the foreman Claude Code plugin",
   "bin": {
-    "foreman-ui": "server.js"
+    "foreman-ui": "bin/foreman-ui.js"
   },
   "scripts": {
     "start": "node server.js",
     "demo": "node scripts/demo.js",
     "build": "cd web && npm install && npm run build",
-    "check": "node --check server.js && for f in lib/*.js scripts/*.js; do node --check $f || exit 1; done",
-    "test": "node --test test/*.test.js"
+    "check": "node --check server.js && for f in lib/*.js scripts/*.js bin/*.js; do node --check $f || exit 1; done",
+    "test": "node --test test/*.test.js",
+    "cli": "node bin/foreman-ui.js"
   },
   "engines": {
     "node": ">=20"

@@ -137,6 +137,34 @@ Details and warnings: [docs/cloud.md](docs/cloud.md).
 a file only your user can read and are never sent back to the browser. A fallback is used when the login fails or hits a
 limit. The third-party endpoints follow each provider's published setup and have not been tested by this project.
 
+## Command line and API
+
+Scripts and agents can drive a running server:
+
+```bash
+npm link
+```
+
+```bash
+foreman-ui status
+```
+
+```bash
+foreman-ui project add ~/code/my-app
+```
+
+```bash
+foreman-ui epic add my-app "Add CSV export to the reports page"
+```
+
+```bash
+foreman-ui prd set my-app docs/prd.md
+```
+
+Without `npm link`, use `node bin/foreman-ui.js` in its place. Add `--json` for machine-readable output. For an agent,
+give it a token that cannot approve or merge: `foreman-ui token create my-agent --scope write`, then set `FOREMAN_TOKEN`.
+All commands, scopes and HTTP routes: [docs/api.md](docs/api.md).
+
 ## Files it reads and writes
 
 | File in `docs/plan/` | Purpose |
