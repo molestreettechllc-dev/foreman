@@ -10,7 +10,8 @@
     "start": "node server.js",
     "demo": "node scripts/demo.js",
     "build": "cd web && npm install && npm run build",
-    "check": "node --check server.js && for f in lib/*.js scripts/*.js; do node --check $f || exit 1; done"
+    "check": "node --check server.js && for f in lib/*.js scripts/*.js; do node --check $f || exit 1; done",
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": ">=20"

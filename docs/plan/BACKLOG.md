@@ -8,8 +8,7 @@ Gaps from the end-to-end audit (docs/end-to-end-audit.md), highest priority firs
 - Epic: Notifications. Tell me when something enters the Inbox, a run fails or an epic finishes, by browser push and one outbound channel such as a webhook or email.
 - Epic: New project from scratch. Create the folder, git repo and GitHub repo, add the coordinator protocol and first PRD, all from All projects.
 - Epic: Review before merge. Show the diff per task and per epic, the pull request, and test, milestone and CI results next to the Merge button.
-- Epic: Keep it running. Install the server as a launchd or systemd service, and reattach to or safely stop coordinator runs after a restart.
-- Bug: after a server restart the runner forgets running coordinators, so Stop cannot reach them and a second run can start once the heartbeat is three minutes old, lib/runner.js
+- Epic: Keep it running. Install the server as a launchd or systemd service.
 - Epic: Edit the plan in the UI. Edit, reorder, add and remove tasks, reprioritise and delete backlog items, and pause, abandon or reopen an epic.
 - Epic: Secrets for a project. Enter secrets once, hand them to runs without writing them to the repository, and clear the matching manual Inbox items.
 - Epic: Phone layout. Collapse the sidebar on narrow screens, make dialogs and the task graph usable by touch, and add sign out and change password.
@@ -26,3 +25,4 @@ Gaps from the end-to-end audit (docs/end-to-end-audit.md), highest priority firs
 - Idea: add automated tests for the parsers, the Inbox rules, the runner and the merge flow
 - Check: merge one real finished epic through the Merge button and confirm the pull request and branch protection behave
 - Check: try an OpenRouter and a DeepSeek key on a small epic
+- Idea: extend the one-coordinator lock to sessions opened by hand and to other machines, lib/lock.js

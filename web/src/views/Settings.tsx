@@ -84,7 +84,7 @@ export function Settings() {
           {state.runner && (
             <div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3 text-sm">
               <span>
-                {state.runner.running ? <>Running since {new Date(state.runner.since!).toLocaleTimeString()} <span className="text-muted-foreground">(pid {state.runner.pid})</span></>
+                {state.runner.running ? <>Running since {new Date(state.runner.since!).toLocaleTimeString()} <span className="text-muted-foreground">(pid {state.runner.pid}{state.runner.elsewhere ? ', started by another server or before a restart' : ''})</span></>
                   : state.runner.lastEnd ? <>Last run ended {new Date(state.runner.lastEnd).toLocaleTimeString()} <span className="text-muted-foreground">(exit {String(state.runner.lastExit)})</span></> : 'Has not run yet'}
                 <span className="block text-xs text-muted-foreground">{state.runner.runsLastHour} run(s) in the last hour</span>
               </span>

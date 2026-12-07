@@ -17,6 +17,8 @@ jobs:
           node-version: 22
       - name: Check the server
         run: npm run check
+      - name: Run tests
+        run: npm test
       - name: Type-check and build the front end
         run: |
           cd web

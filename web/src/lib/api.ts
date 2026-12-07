@@ -23,7 +23,7 @@ export type Settings = {
   maxParallelEpics: number; mergeMethod: 'merge' | 'squash' | 'rebase'; deleteBranchOnMerge: boolean; autoRun: boolean; permissionMode: string; maxRunUsd: number; maxRunsPerHour: number
 }
 export type RunnerInfo = {
-  enabled: boolean; running: boolean; pid: number | null; since: string | null; lastExit: number | string | null
+  enabled: boolean; running: boolean; elsewhere: boolean; pid: number | null; since: string | null; lastExit: number | string | null
   lastEnd: string | null; authError: boolean; lastError: string; tail: string; runsLastHour: number; nextAllowed: string | null
 }
 export type Processing = { key: string; title: string; reply: string; at: string }

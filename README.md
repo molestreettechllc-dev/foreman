@@ -176,6 +176,9 @@ choose it), a spend cap per run, a runs-per-hour limit, plan approval required, 
 The server listens on `127.0.0.1` only. Without a password, anyone who can reach it can control it. These are
 safeguards, not a sandbox: only point it at repositories you trust.
 
+Only one coordinator runs on a repository at a time, even with several servers or after a restart. The lock covers
+runs that Foreman UI starts on one machine, not a session you open by hand or another computer.
+
 ## Develop
 
 ```bash
