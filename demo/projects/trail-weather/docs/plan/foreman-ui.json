@@ -1,0 +1,9 @@
+{
+  "autoRun": false,
+  "autoApprovePlans": false,
+  "maxParallel": 3,
+  "paused": true,
+  "runningEpics": [
+    "01-route-forecast.md"
+  ]
+}

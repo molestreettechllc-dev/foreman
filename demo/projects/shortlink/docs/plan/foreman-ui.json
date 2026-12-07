@@ -1,0 +1,9 @@
+{
+  "autoRun": false,
+  "autoApprovePlans": false,
+  "maxParallel": 3,
+  "runningEpics": [
+    "02-links-api.md"
+  ],
+  "maxParallelEpics": 1
+}

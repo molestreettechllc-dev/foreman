@@ -1,0 +1,14 @@
+node_modules/
+.claude/
+*.log
+.DS_Store
+*.tsbuildinfo
+web/dist/
+
+demo/.workspace/
+demo/.data/
+
+# private working notes, not for publishing
+docs/cloud-design.md
+
+.playwright-mcp/

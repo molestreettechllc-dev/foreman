@@ -1,0 +1,8 @@
+{
+  "autoRun": false,
+  "autoApprovePlans": false,
+  "maxParallel": 3,
+  "runningEpics": [
+    "02-search.md"
+  ]
+}

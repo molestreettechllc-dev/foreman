@@ -1,0 +1,1 @@
+{"state": "running", "updated": "__NOW__", "current": [{"phase": "02", "task": 2, "worker": "coder"}, {"phase": "02", "task": 3, "worker": "reviewer"}], "note": "Building the search box"}
