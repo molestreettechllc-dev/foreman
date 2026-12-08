@@ -11,6 +11,7 @@ import { Backlog } from '@/views/Backlog'
 import { Settings } from '@/views/Settings'
 import { Doc } from '@/views/Doc'
 import { Projects } from '@/views/Projects'
+import { Machines } from '@/views/Machines'
 import { Empty } from '@/components/bits'
 import { NewEpic } from '@/components/NewEpic'
 import { UseFile } from '@/components/UseFile'
@@ -20,7 +21,7 @@ import { useEffect, useState } from 'react'
 function Page() {
   const { active, projects, loading } = useApp()
   const [kind, ...rest] = active.split(':'), key = rest.join(':')
-  if (!loading && !projects.length && key !== 'projects') return <Projects />
+  if (!loading && !projects.length && key !== 'projects' && key !== 'fleet') return <Projects />
   if (kind === 'epic') return <Epic file={key} />
   if (kind === 'doc') return <Doc path={key} />
   switch (key) {
@@ -31,6 +32,7 @@ function Page() {
     case 'backlog': return <Backlog />
     case 'settings': return <Settings />
     case 'projects': return <Projects />
+    case 'fleet': return <Machines />
     default: return <Empty>Unknown page.</Empty>
   }
 }

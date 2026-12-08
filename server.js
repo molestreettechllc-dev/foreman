@@ -13,6 +13,9 @@ const { mergeInfo, mergeEpic, fetchRemote } = require('./lib/merge');
 const credentials = require('./lib/credentials');
 const hosts = require('./lib/hosts');
 const tokens = require('./lib/tokens');
+const { createLink } = require('./lib/fleet-link');
+const links = require('./lib/links');
+const repoLock = require('./lib/lock');
 
 const os = require('os');
 const { execFile } = require('child_process');
@@ -31,6 +34,7 @@ const DEFAULT_SETTINGS = {
   effort: { coordinator: 'high', coder: 'medium', reviewer: 'high', retriever: 'low' },
   maxParallel: 3,
   mode: 'auto',            // auto: coordinator loops /foreman:next itself; manual: waits for you
+  localOnly: false,        // this project only ever runs on this machine, so it never asks the hub
   paused: false,           // CEO kill-switch: coordinator finishes the running worker, then stops
   autoApprovePlans: false, // when true the coordinator approves its own phase drafts
   mergeMethod: 'merge',    // how the CEO's Merge to main click merges: merge | squash | rebase
@@ -403,6 +407,7 @@ function summary(entry) {
     epicsClosed, epicsTotal: st.phases.length, epicsRunning: (st.settings.runningEpics || []).length,
     waiting: openQ, drafts: st.phases.filter(x => x.status === 'draft').length,
     queued: st.queue.items.length, queueNext: st.queue.items[0] ? st.queue.items[0].title : '', checkedAt: checkedAt.get(entry.path) ? new Date(checkedAt.get(entry.path)).toISOString() : null,
+    localOnly: !!st.settings.localOnly, heldBy: link.holderOf(entry.path),
     current: fresh ? (c.current || []) : [], note: fresh && c.note ? c.note : '', updated: c ? c.updated : null,
   };
 }
@@ -440,7 +445,13 @@ const originOk = req => {
 
 // ---- coordinator runner --------------------------------------------------
 
+const link = createLink({
+  describe: () => allEntries().map(e => ({ ...summary(e), active: !!repoLock.holder(e.path) })),
+  onChange: () => broadcastChange(),
+  onLost: repo => runner.stop({ path: repo }),
+});
 const runner = createRunner({
+  link,
   entries: () => allEntries(),
   getProject: id => project(id),
   protocolFile: path.join(__dirname, 'PROTOCOL.md'),
@@ -473,7 +484,7 @@ function watchProject(entry) {
 }
 function unwatch(entryPath) { const w = watchers.get(entryPath); if (w) { w.close(); watchers.delete(entryPath); } cache.delete(entryPath); }
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 function body(req) {
   return new Promise((res, rej) => {
@@ -515,7 +526,7 @@ const server = http.createServer(async (req, res) => {
         if (!tk) return json(res, 401, { error: 'unknown or revoked token' });
         const need = tokens.needs(req.method, url.pathname);
         if (!tokens.allows(tk.scope, need)) return json(res, 403, { error: `This needs a token with ${need} scope; "${tk.name}" has ${tk.scope}.` });
-        if (req.method !== 'GET') audit({ action: 'api', token: tk.name, route, project: url.searchParams.get('project') || undefined });
+        if (req.method !== 'GET' && url.pathname !== '/api/fleet/heartbeat') audit({ action: 'api', token: tk.name, route, project: url.searchParams.get('project') || undefined });
       } else if (!isAuthed(req)) return json(res, 401, { error: 'login required' });
     }
 
@@ -616,6 +627,20 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && m[2]) { try { return json(res, 200, await hosts.test(m[1])); } catch (e) { return json(res, 404, { error: e.message }); } }
     }
 
+    // ---- several computers
+    if (route === 'GET /api/fleet') return json(res, 200, { links: links.list(), ...link.view() });
+    if (url.pathname.startsWith('/api/fleet/')) {
+      if (link.spoke) return json(res, 409, { error: `This machine is joined to a hub. Do this on ${link.cfg.hub}.` });
+      try {
+        if (route === 'POST /api/fleet/heartbeat') return json(res, 200, link.registry.heartbeat(await body(req)));
+        if (route === 'POST /api/fleet/lease') return json(res, 200, link.registry.claim(await body(req)));
+        if (route === 'DELETE /api/fleet/lease') { const b = await body(req); delete b.id; return json(res, 200, { released: link.registry.release(b) }); }
+        if ((m = url.pathname.match(/^\/api\/fleet\/leases\/([a-f0-9]+)$/)) && req.method === 'DELETE') { audit({ action: 'lease-break', id: m[1] }); return json(res, 200, { released: link.registry.release({ id: m[1] }) }); }
+        if ((m = url.pathname.match(/^\/api\/fleet\/machines\/([^/]+)$/)) && req.method === 'DELETE') { return json(res, 200, { ok: link.registry.forget(decodeURIComponent(m[1])) }); }
+      } catch (e) { return json(res, 400, { error: e.message }); }
+      return json(res, 404, { error: 'not found' });
+    }
+
     // ---- everything else is scoped to one project
     // Never fall back to another project when one was named: a typo must not change the wrong repository.
     const wanted = url.searchParams.get('project');
@@ -632,7 +657,7 @@ const server = http.createServer(async (req, res) => {
       if (!P) return json(res, 404, { error: 'no project selected. Add one first.' });
     }
     if (route === 'GET /api/state') return json(res, 200, { ...P.state(), project: P.id });
-    if (route === 'POST /api/runner/start') { try { runner.runNow({ id: P.id, path: P.REPO }); } catch (e) { return json(res, 409, { error: e.message }); } return json(res, 200, { ok: true }); }
+    if (route === 'POST /api/runner/start') { try { await runner.runNow({ id: P.id, path: P.REPO }); } catch (e) { return json(res, 409, { error: e.message }); } return json(res, 200, { ok: true }); }
     if (route === 'POST /api/runner/stop') { runner.stop({ id: P.id, path: P.REPO }); return json(res, 200, { ok: true }); }
     if (route === 'GET /api/files') return json(res, 200, P.listFiles());
     if (route === 'GET /api/file') {
@@ -777,5 +802,7 @@ setInterval(projectLoop, LOOP_MS);
 setTimeout(projectLoop, 2000);
 server.listen(PORT, arg('--host', '127.0.0.1'), () => {
   console.log(`Foreman UI → http://localhost:${PORT}`);
+  console.log(link.spoke ? `  "${link.cfg.machine}", joined to the hub at ${link.cfg.hub}` : `  "${link.cfg.machine}", acting as the hub`);
+  link.start();
   for (const e of allEntries()) console.log(`  ${e.id.padEnd(22)} ${e.path}`);
 });

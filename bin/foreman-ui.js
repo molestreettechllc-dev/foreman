@@ -33,6 +33,15 @@ Your decisions (these need an admin token when tokens are used)
   approve <project> <phase>                 approve a drafted plan
   merge <project> <phase> --yes             merge a finished epic into main
 
+Several computers
+  fleet                                     machines, what they hold, and links
+  fleet join <hub-url> --token <t> [--name <machine>] [--public-url <url>]
+  fleet leave                               stop reporting to the hub
+  claim [folder] [--branch <b>] [--hours <n>] [--note <text>]
+                                            hold a repository while you work in it by hand
+  unclaim [folder] [--branch <b>]
+  link add <name> <url> | link remove <name> | link list     (run on the hub)
+
 Tokens (run on the server's machine)
   token create <name> [--scope read|write|admin]
   token list | token revoke <name>
@@ -45,7 +54,7 @@ Options
 `;
 
 const argv = process.argv.slice(2);
-const FLAGS_WITH_VALUE = new Set(['url', 'token', 'title', 'prd', 'notes', 'scope', 'method']);
+const FLAGS_WITH_VALUE = new Set(['url', 'token', 'title', 'prd', 'notes', 'scope', 'method', 'name', 'public-url', 'branch', 'hours', 'note']);
 const opts = {}, args = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -57,8 +66,8 @@ for (let i = 0; i < argv.length; i++) {
     if (opts[k] === undefined) usage(`--${k} needs a value`);
   } else opts[k] = true;
 }
-const BASE = String(opts.url || process.env.FOREMAN_URL || 'http://localhost:4317').replace(/\/+$/, '');
-const TOKEN = opts.token || process.env.FOREMAN_TOKEN;
+let BASE = String(opts.url || process.env.FOREMAN_URL || 'http://localhost:4317').replace(/\/+$/, '');
+let TOKEN = opts.token || process.env.FOREMAN_TOKEN;
 
 function usage(msg) { if (msg) console.error(msg + '\n'); console.error(HELP); process.exit(2); }
 function fail(msg) { console.error('error: ' + msg); process.exit(1); }
@@ -75,6 +84,20 @@ async function api(method, route, body) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) fail(res.status === 401 ? `${data.error || 'not signed in'}. Pass --token or set FOREMAN_TOKEN.` : data.error || res.statusText);
   return data;
+}
+// Leases live on the hub: this machine's own server unless it has joined another.
+function hubApi(method, route, body) {
+  const c = require('../lib/fleet-link').config();
+  if (!opts.url && c.hub) { BASE = c.hub; TOKEN = opts.token || c.token; }
+  return api(method, route, body);
+}
+function leaseFor(folder) {
+  const { repoKey } = require('../lib/fleet');
+  const dir = path.resolve(folder || '.');
+  if (!fs.existsSync(dir)) fail(`no such folder: ${dir}`);
+  let root = dir;
+  while (!fs.existsSync(path.join(root, '.git')) && path.dirname(root) !== root) root = path.dirname(root);
+  return { repo: repoKey(fs.existsSync(path.join(root, '.git')) ? root : dir), branch: opts.branch, machine: require('../lib/fleet-link').config().machine, kind: 'manual' };
 }
 const q = (route, project) => `${route}${route.includes('?') ? '&' : '?'}project=${encodeURIComponent(project)}`;
 const state = project => api('GET', q('/api/state', need(project, 'the project')));
@@ -204,6 +227,51 @@ const commands = {
 
   async run([project]) { const r = await api('POST', q('/api/runner/start', need(project, 'the project'))); out(r, 'Coordinator started'); },
   async stop([project]) { const r = await api('POST', q('/api/runner/stop', need(project, 'the project'))); out(r, 'Stopping the coordinator'); },
+
+  async fleet([action, target]) {
+    const { saveConfig, CONFIG } = require('../lib/fleet-link');
+    if (action === 'join') {
+      const { webUrl } = require('../lib/fleet');
+      const hub = webUrl(need(target, 'the hub address'));
+      if (!hub) fail('the hub address must start with http:// or https://');
+      const patch = { hub, token: need(opts.token || process.env.FOREMAN_HUB_TOKEN, '--token (create one on the hub)') };
+      if (opts.name) patch.machine = opts.name;
+      if (opts['public-url']) patch.url = opts['public-url'];
+      saveConfig(patch);
+      return out({ hub }, `Joined ${hub}. Saved in ${CONFIG}. Restart this machine's server.`);
+    }
+    if (action === 'leave') { saveConfig({ hub: '', token: '' }); return out({}, 'Left the hub. Restart the server.'); }
+    if (action) usage(`Unknown: fleet ${action}`);
+    const f = await api('GET', '/api/fleet');
+    out(f, [
+      `This server: ${f.machine} (${f.role}${f.hub ? ' of ' + f.hub : ''})${f.error ? '\nHub error: ' + f.error : ''}`, '',
+      'Machines', table(f.machines.map(m => [m.name, m.online ? 'online' : 'offline', m.platform, m.projects.filter(p => p.run === 'running').map(p => p.name).join(', ')])), '',
+      'Held', table(f.leases.map(l => [l.repo, l.branch, l.machine, l.kind])), '',
+      'Links', table(f.links.map(l => [l.name, l.url])),
+    ].join('\n'));
+  },
+
+  async claim([folder]) {
+    const req = leaseFor(folder);
+    const r = await hubApi('POST', '/api/fleet/lease', { ...req, hours: opts.hours, note: opts.note });
+    if (!r.ok) fail(`${r.holder.machine} holds ${r.holder.branch === '*' ? 'this repository' : 'branch ' + r.holder.branch} (${r.holder.kind})`);
+    out(r, `Claimed ${req.repo}${req.branch ? ' branch ' + req.branch : ''} for ${req.machine} until ${new Date(r.lease.expiresAt).toLocaleString()}`);
+  },
+  async unclaim([folder]) {
+    const r = await hubApi('DELETE', '/api/fleet/lease', leaseFor(folder));
+    out(r, r.released ? 'Released' : 'Nothing to release');
+  },
+
+  // Local only, like tokens: what the Machines page links to.
+  async link([action, name, url]) {
+    const links = require('../lib/links');
+    try {
+      if (action === 'add') { links.add(need(name, 'a name'), need(url, 'an address')); return out(links.list(), `Added ${name}`); }
+      if (action === 'remove') { links.remove(need(name, 'the name')); return out(links.list(), `Removed ${name}`); }
+      if (action === 'list' || !action) return out(links.list(), table(links.list().map(l => [l.name, l.url])));
+      usage(`Unknown: link ${action}`);
+    } catch (e) { fail(e.message); }
+  },
 
   // Local only: tokens are made on the machine that runs the server, never over the network.
   async token([action, name]) {

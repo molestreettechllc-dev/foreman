@@ -150,3 +150,11 @@
 .prose-fm blockquote { border-left: 2px solid var(--border); padding-left: .75rem; color: var(--muted-foreground); }
 .prose-fm a { text-decoration: underline; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Fingers need bigger targets than a mouse, and iOS zooms the page into any field under 16px.
+   Unlayered on purpose, so these win over the component sizes. */
+@media (pointer: coarse) {
+  [data-slot='button'] { min-height: 2.5rem; min-width: 2.5rem; }
+  [data-slot='select-trigger'], [data-slot='input'] { min-height: 2.5rem; }
+  input, textarea, select { font-size: 16px; }
+}

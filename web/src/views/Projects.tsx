@@ -31,11 +31,12 @@ export function Projects() {
               <button className="flex min-w-[12rem] flex-1 items-center gap-3 text-left" onClick={() => switchProject(p.id)}>
                 <RunDot run={p.run} />
                 <span className="min-w-0">
-                  <span className="flex items-center gap-2 text-sm font-medium">{p.name}{p.id === projectId && <span className="rounded bg-muted px-1.5 text-xs font-normal text-muted-foreground">current</span>}</span>
+                  <span className="flex flex-wrap items-center gap-2 text-sm font-medium">{p.name}{p.heldBy && <span className="rounded bg-attn/15 px-1.5 text-xs font-normal text-attn">on {p.heldBy.machine}</span>}{p.id === projectId && <span className="rounded bg-muted px-1.5 text-xs font-normal text-muted-foreground">current</span>}</span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {RUN_LABEL[p.run]}{p.current.length ? ` · ${p.current.map(c => `${c.phase}·${c.task ?? '—'} ${c.worker}`).join(', ')}` : p.updated ? ` · seen ${ago(p.updated)}` : ''}
                     {p.queued > 0 && ` · ${p.queued} epic${p.queued === 1 ? '' : 's'} queued, next: ${p.queueNext.slice(0, 50)}`}
                     {!p.wired && ' · coordinator protocol not set up'}
+                    {p.localOnly && ' · local only'}
                   </span>
                 </span>
               </button>
@@ -62,7 +63,7 @@ export function Projects() {
           <Button variant="outline" disabled={busy} onClick={() => pick('file')}><FileText />Choose a Markdown file…</Button>
         </div>
         {busy && <p className="mt-2 text-xs text-muted-foreground">A dialog is open on your Mac. Choose there, or cancel it.</p>}
-        <form className="mt-4 flex gap-2" onSubmit={e => { e.preventDefault(); if (path.trim()) add() }}>
+        <form className="mt-4 flex flex-wrap gap-2 sm:flex-nowrap" onSubmit={e => { e.preventDefault(); if (path.trim()) add() }}>
           <Input value={path} onChange={e => setPath(e.target.value)} placeholder="Or paste a path, e.g. ~/development/my-repo" aria-label="Project folder" className="font-mono text-[13px]" />
           <Button type="submit" variant="outline" disabled={!path.trim() || busy}><Plus />Add</Button>
         </form>

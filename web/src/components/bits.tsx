@@ -20,7 +20,7 @@ export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: Re
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         {sub && <p className="mt-1 line-clamp-3 max-w-[65ch] text-sm text-muted-foreground">{sub}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
   )
 }

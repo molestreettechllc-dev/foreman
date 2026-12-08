@@ -19,10 +19,18 @@ export type Pipeline = { nodes: PipelineNode[]; edges: [string, string][] }
 export type Settings = {
   pipeline?: Pipeline
   models: Record<string, string>; effort: Record<string, string>
-  maxParallel: number; mode: 'auto' | 'manual'; paused: boolean; autoApprovePlans: boolean; runningEpics: string[]
+  maxParallel: number; mode: 'auto' | 'manual'; paused: boolean; localOnly: boolean; autoApprovePlans: boolean; runningEpics: string[]
   maxParallelEpics: number; mergeMethod: 'merge' | 'squash' | 'rebase'; deleteBranchOnMerge: boolean; autoRun: boolean; permissionMode: string; maxRunUsd: number; maxRunsPerHour: number
 }
+export type Holder = { machine: string; branch: string; kind: 'coordinator' | 'manual' }
+export type Machine = {
+  name: string; platform: string; url: string; online: boolean; seenAt: number
+  projects: { name: string; repo: string; run: string; note: string; waiting: number; localOnly: boolean }[]
+}
+export type Lease = Holder & { id: string; repo: string; note: string; since: number; expiresAt: number }
+export type Fleet = { machine: string; role: 'hub' | 'joined'; hub: string | null; error: string; machines: Machine[]; leases: Lease[]; links: { name: string; url: string }[] }
 export type RunnerInfo = {
+  heldBy: Holder | null; blocked: string
   enabled: boolean; running: boolean; elsewhere: boolean; pid: number | null; since: string | null; lastExit: number | string | null
   lastEnd: string | null; authError: boolean; lastError: string; tail: string; runsLastHour: number; nextAllowed: string | null
 }
@@ -52,6 +60,7 @@ export type ProjectSummary = {
   wired: boolean; mode: string; paused: boolean; tasksDone: number; tasksTotal: number
   epicsClosed: number; epicsTotal: number; epicsRunning: number; waiting: number; queued: number; queueNext: string; checkedAt: string | null; drafts: number
   current: { phase: string; task: number | null; worker: string }[]; note: string; updated: string | null
+  localOnly: boolean; heldBy: Holder | null
 }
 export type FileEntry = { path: string; name: string; size: number; mtime: number }
 

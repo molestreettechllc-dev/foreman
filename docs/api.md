@@ -102,5 +102,10 @@ Project routes take `?project=<id>`; an unknown id is a `404`.
 | `POST /api/phases/{file}/merge?project=` | `{branch?, method?, deleteBranch?}` | admin |
 | `PUT /api/settings?project=` | partial settings | admin |
 | `DELETE /api/projects/{id}` | | admin |
+| `GET /api/fleet` | | read |
+| `POST /api/fleet/heartbeat` (hub) | `{machine, platform?, url?, projects, holding}` | write |
+| `POST /api/fleet/lease` (hub) | `{repo, machine, branch?, kind?: "coordinator"\|"manual", hours?, note?}`, answers `{ok, lease}` or `{ok: false, holder}` | write |
+| `DELETE /api/fleet/lease` (hub) | `{repo, machine, kind?, branch?}` | write |
+| `DELETE /api/fleet/leases/{id}`, `/api/fleet/machines/{name}` (hub) | | admin |
 
 Any route that changes something and is not listed as `write` needs `admin`.

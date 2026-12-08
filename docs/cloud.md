@@ -29,15 +29,58 @@ Do **not** expose the server to the public internet with only the password in fr
 model runs and merge branches. Keep a private network or an identity proxy in front. If a proxy changes the
 `Host` header, allow its address with `--allow-origin https://your.address`.
 
+## Several computers
+
+One server is the **hub**. Run shared projects there and open its address from any device: every browser sees the
+same state and updates live. Any other computer can run its own server and **join** the hub, for work that has to
+happen on that machine.
+
+On the hub:
+
+```bash
+node bin/foreman-ui.js token create laptop --scope write
+```
+
+On the other computer, then restart its server:
+
+```bash
+node bin/foreman-ui.js fleet join https://hub.example.ts.net --token <token> --name laptop
+```
+
+- Before a joined machine starts a coordinator it asks the hub for a lock on the repository. The hub refuses if
+  another machine holds it. Repositories are matched by their `origin` address, or by folder name without one.
+- If the hub cannot be reached, shared projects do not start. A project with **Only on this machine** switched on
+  (Settings) never asks.
+- A running coordinator renews its lock. If the machine disappears, the lock expires after 10 minutes.
+- Before working in a repository by hand, claim it, and release it when done. `--branch` locks one branch.
+  Coordinators lock the whole repository.
+
+  ```bash
+  node bin/foreman-ui.js claim ~/code/shop --hours 4
+  ```
+
+  ```bash
+  node bin/foreman-ui.js unclaim ~/code/shop
+  ```
+
+- The **Machines** page shows who is online, what each is running and every lock. On the hub you can release a
+  lock left behind.
+- Add shortcuts to other tools on your private network (they show on the Machines page):
+
+  ```bash
+  node bin/foreman-ui.js link add "Image queue" https://gpu.example.ts.net:8188
+  ```
+
+What the lock does not do: it cannot stop a session that never claimed, and it does not move or sync files. A
+joined machine's token has `write` scope, so give one only to computers you control. Joined machines running on
+Windows have not been tested.
+
 ## Not built yet
 
 These are the planned next steps. Nothing below works today.
 
-- **Hub and agents.** One hosted UI; each machine runs an agent that connects out to it, so there are no open
-  inbound ports and projects on a sleeping machine show as offline.
 - **Move to cloud.** Per project: check that everything is pushed, list the secrets and data that git does not
-  hold, define how the project builds on a clean box, then hand over a lease so only one machine runs its
-  coordinators.
+  hold, define how the project builds on a clean box, then move its coordinators there.
 - **Sync job.** Fast-forward local branches from GitHub when they are only behind and clean. Never merge,
   rebase or force.
 - **Anthropic cloud sessions** as a compute option, instead of a box you run yourself.

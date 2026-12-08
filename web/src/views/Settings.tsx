@@ -55,6 +55,7 @@ export function Settings() {
         </RadioGroup>
         <div className="mt-5 space-y-4">
           <label className="flex items-center justify-between gap-6 text-sm"><span>Paused<span className="block text-muted-foreground">Finish the running worker, then stop.</span></span><Switch checked={s.paused} onCheckedChange={v => save({ paused: v })} /></label>
+          <label className="flex items-center justify-between gap-6 text-sm"><span>Only on this machine<span className="block text-muted-foreground">For work tied to one computer, such as testing on its own hardware. It never waits for the hub and takes no lock.</span></span><Switch checked={!!s.localOnly} onCheckedChange={v => save({ localOnly: v })} /></label>
           <label className="flex items-center justify-between gap-6 text-sm"><span>Coordinator approves its own plans<span className="block text-muted-foreground">Off: each new phase waits for you in Plan approval.</span></span><Switch checked={s.autoApprovePlans} onCheckedChange={v => save({ autoApprovePlans: v })} /></label>
         </div>
       </Section>
@@ -81,6 +82,8 @@ export function Settings() {
             <span>Run a coordinator automatically<span className="block text-muted-foreground">On for every project by default. It starts when there is work or a reply for it, and stops when it is only waiting on you.</span></span>
             <Switch checked={s.autoRun !== false} onCheckedChange={v => save({ autoRun: v })} />
           </label>
+          {state.runner?.heldBy && <p className="text-sm text-attn">{state.runner.heldBy.machine} holds this repository, so no coordinator starts here.</p>}
+          {state.runner?.blocked && !state.runner.heldBy && <p className="text-sm text-attn">{state.runner.blocked}</p>}
           {state.runner && (
             <div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3 text-sm">
               <span>
@@ -113,8 +116,8 @@ export function Settings() {
       <Section title="Models">
         <div className="divide-y rounded-lg border">
           {ROLES.map(([role, desc]) => (
-            <div key={role} className="flex items-center gap-4 px-4 py-3">
-              <div className="min-w-0 flex-1"><div className="text-sm font-medium capitalize">{role}</div><div className="text-xs text-muted-foreground">{desc}</div></div>
+            <div key={role} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <div className="min-w-0 flex-1 basis-full sm:basis-0"><div className="text-sm font-medium capitalize">{role}</div><div className="text-xs text-muted-foreground">{desc}</div></div>
               <Pick label={`${role} model`} value={s.models[role] ?? 'inherit'} options={MODELS} onChange={v => save({ models: { [role]: v } as S['models'] })} />
               <Pick label={`${role} effort`} value={s.effort[role] ?? 'medium'} options={EFFORTS} onChange={v => save({ effort: { [role]: v } as S['effort'] })} />
             </div>

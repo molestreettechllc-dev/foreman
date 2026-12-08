@@ -102,10 +102,10 @@ export function Overview() {
           {state.phases.map(p => {
             const d = p.tasks.filter(t => t.done).length
             return (
-              <li key={p.file} className="flex items-center gap-4 px-4 py-3">
-                <button className="min-w-0 flex-1 text-left" onClick={() => openTab('epic:' + p.file)}>
+              <li key={p.file} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                <button className="min-w-0 flex-1 basis-full text-left sm:basis-0" onClick={() => openTab('epic:' + p.file)}>
                   <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-medium">{p.n} · {p.title}</span>
+                    <span className="text-sm font-medium sm:truncate">{p.n} · {p.title}</span>
                     {p.closed ? <Badge variant="secondary">Closed</Badge>
                       : p.status === 'draft' ? <Badge className="bg-attn/15 text-attn">Needs approval</Badge>
                       : p.status === 'not drafted' ? <Badge variant="outline">Not drafted</Badge>
